@@ -283,8 +283,9 @@ class MockChatGenerator:
         component_info = ComponentInfo.from_component(self)
         chunks: list[StreamingChunk] = []
 
-        # Stream the text content word by word in content block 0.
-        parts = re.findall(r"\S+\s*", reply.text) if reply.text else []
+        # Stream the text content word by word in content block 0, keeping whitespace so that joining the chunks
+        # reproduces the reply text exactly.
+        parts = re.findall(r"\s*\S+\s*|\s+", reply.text) if reply.text else []
         for idx, part in enumerate(parts):
             chunks.append(
                 StreamingChunk(

@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Fixed ``MockChatGenerator`` streaming dropping leading whitespace and whitespace-only replies.
+    The streamed chunks now join back into exactly the text that ``run()`` returns.

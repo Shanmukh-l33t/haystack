@@ -205,6 +205,17 @@ class TestMockChatGenerator:
         # the returned reply matches the predefined response
         assert result["replies"][0].text == "hello there friend"
 
+    @pytest.mark.parametrize("text", ["\n\nhello there", "  indented reply\n", "   ", "\thello world\n\n"])
+    def test_streaming_preserves_whitespace(self, text: str) -> None:
+
+        chunks: list[StreamingChunk] = []
+        result = MockChatGenerator(text).run([ChatMessage.from_user("hi")], streaming_callback=chunks.append)
+        # streaming must not lose leading or whitespace-only text: the chunks join back into the reply
+        assert "".join(chunk.content for chunk in chunks) == text
+        assert result["replies"][0].text == text
+        assert chunks[0].start is True
+        assert chunks[-1].finish_reason == "stop"
+
     def test_run_signature_matches_openai_order(self) -> None:
 
         # run()/run_async() must mirror OpenAIChatGenerator's parameter order so the mock is a positional drop-in.
