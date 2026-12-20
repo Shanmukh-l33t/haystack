@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from pandas import DataFrame
 
 from haystack.evaluation import EvaluationRunResult
 
@@ -337,6 +338,49 @@ def test_comparative_detailed_report_align_on_keeps_kept_columns_with_their_row(
 
     assert report["a_predicted_answer"] == ["a answer to q1", "a answer to q2"]
     assert report["b_predicted_answer"] == ["b answer to q1", "b answer to q2"]
+
+
+def test_comparative_detailed_report_keeps_colliding_run_metric_keys():
+    def make_run(name, scores):
+        return EvaluationRunResult(
+            name,
+            inputs={"question": ["Berlin"]},
+            results={
+                "recall": {"score": scores[0], "individual_scores": [scores[0]]},
+                "multi_recall": {"score": scores[1], "individual_scores": [scores[1]]},
+            },
+        )
+
+    run_a = make_run("bm25", [1.0, 0.5])
+    run_b = make_run("bm25_multi", [1.0, 1.0])
+
+    report = run_a.comparative_detailed_report(run_b)
+    assert report == {
+        "question": ["Berlin"],
+        "bm25_recall": [1.0],
+        "bm25__multi_recall": [0.5],
+        "bm25_multi__recall": [1.0],
+        "bm25_multi_multi_recall": [1.0],
+    }
+
+    reversed_report = run_b.comparative_detailed_report(run_a)
+    assert reversed_report == {
+        "question": ["Berlin"],
+        "bm25_multi_multi_recall": [1.0],
+        "bm25_multi__recall": [1.0],
+        "bm25_recall": [1.0],
+        "bm25__multi_recall": [0.5],
+    }
+
+    df_report = run_a.comparative_detailed_report(run_b, output_format="df")
+    assert isinstance(df_report, DataFrame)
+    assert list(df_report.columns) == [
+        "question",
+        "bm25_recall",
+        "bm25__multi_recall",
+        "bm25_multi__recall",
+        "bm25_multi_multi_recall",
+    ]
 
 
 def test_comparative_detailed_report_same_run_names_keeps_both_runs():

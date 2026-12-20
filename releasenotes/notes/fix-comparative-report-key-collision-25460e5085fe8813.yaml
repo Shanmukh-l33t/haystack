@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    ``EvaluationRunResult.comparative_detailed_report`` no longer drops metrics when joining the run name and the
+    metric name with an underscore produces the same column name for two different columns. Colliding columns use a
+    longer underscore separator so both values are kept, while column names stay unchanged when there is no collision.

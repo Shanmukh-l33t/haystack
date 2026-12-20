@@ -200,6 +200,9 @@ class EvaluationRunResult:
             other run, and rows only in `other` are added at the end. If not set, rows are matched by position and a
             warning is logged when the runs have a different number of rows.
 
+        Columns whose names would collide after joining the run name and metric name with an underscore use a longer
+        underscore separator so both values are kept.
+
         :returns:
             JSON or DataFrame with a comparison of the detailed scores, in case the output is set to a CSV file,
              a message confirming the successful write or an error message.
@@ -251,6 +254,7 @@ class EvaluationRunResult:
             ignore = [col for col in list(self.inputs.keys()) if col not in keep_columns]
 
         combined_results: dict[str, list[Any]] = {}
+        run_columns: list[tuple[str, str, list[Any]]] = []
         for key, values in detailed_a.items():
             if key in ignore:
                 # Shared input columns are shown once; rows only in the other run take its values
@@ -260,10 +264,27 @@ class EvaluationRunResult:
                     for i, j in rows
                 ]
             else:
-                combined_results[f"{name_a}_{key}"] = [values[i] if i is not None else None for i, _ in rows]
+                run_columns.append((name_a, key, [values[i] if i is not None else None for i, _ in rows]))
         for key, values in detailed_b.items():
             if key not in ignore:
-                combined_results[f"{name_b}_{key}"] = [values[j] if j is not None else None for _, j in rows]
+                run_columns.append((name_b, key, [values[j] if j is not None else None for _, j in rows]))
+
+        # Joining run and column names with an underscore can map distinct pairs to the same key
+        column_names = [f"{name}_{key}" for name, key, _ in run_columns]
+        counts = Counter(column_names)
+        collisions = {column for column, count in counts.items() if count > 1 or column in combined_results}
+        if collisions:
+            separator = "__"
+            while any(separator in part for name, key, _ in run_columns for part in (name, key)) or any(
+                separator in column for column in [*combined_results, *column_names]
+            ):
+                separator += "_"
+            column_names = [
+                f"{name}{separator}{key}" if column in collisions else column
+                for (name, key, _), column in zip(run_columns, column_names, strict=True)
+            ]
+        for column, (_, _, values) in zip(column_names, run_columns, strict=True):
+            combined_results[column] = values
 
         return self._handle_output(combined_results, output_format, csv_file)
 
