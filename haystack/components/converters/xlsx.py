@@ -216,6 +216,17 @@ class XLSXToDocument:
             }
         return mapped_hyperlinks
 
+    def _get_hyperlink_url(self, cell: Any) -> str | None:
+        if not cell.hyperlink:
+            return None
+        if cell.hyperlink.target:
+            return cell.hyperlink.target
+        if not cell.hyperlink.location:
+            return None
+        if self.link_format == "markdown":
+            return f"#{cell.hyperlink.location}"
+        return cell.hyperlink.location
+
     def _extract_tables(self, bytestream: ByteStream) -> tuple[list[str], list[dict]]:
         """
         Extract tables from an Excel file.
@@ -243,9 +254,10 @@ class XLSXToDocument:
                 cell_links: dict[tuple[int, int], str] = {}
                 for row in ws.iter_rows():
                     for cell in row:
-                        if cell.hyperlink and cell.hyperlink.target:
+                        url = self._get_hyperlink_url(cell)
+                        if url:
                             # Store zero-based Excel coordinates; they are translated to filtered positions below.
-                            cell_links[(cell.row - 1, cell.column - 1)] = cell.hyperlink.target
+                            cell_links[(cell.row - 1, cell.column - 1)] = url
                 hyperlinks_by_sheet[sheet_key] = cell_links
             if any(hyperlinks_by_sheet.values()) and any(key in self.read_excel_kwargs for key in _POSITION_KWARGS):
                 hyperlinks_by_sheet = self._map_hyperlinks_to_dataframe(wb, hyperlinks_by_sheet)

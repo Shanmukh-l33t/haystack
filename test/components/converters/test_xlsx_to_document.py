@@ -12,6 +12,7 @@ from typing import Any, Literal
 import pytest
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from openpyxl.worksheet.hyperlink import Hyperlink
 
 from haystack.components.converters.xlsx import XLSXToDocument
 from haystack.dataclasses import ByteStream
@@ -263,6 +264,47 @@ class TestXLSXToDocument:
         else:
             assert "Click here (https://example.com)" in content
             assert "Docs (https://python.org)" in content
+
+    @pytest.mark.parametrize("link_format", ["markdown", "plain", "none"])
+    @pytest.mark.parametrize("table_format", ["csv", "markdown"])
+    def test_link_extraction_from_same_workbook_location(
+        self,
+        tmp_path: Path,
+        link_format: Literal["markdown", "plain", "none"],
+        table_format: Literal["csv", "markdown"],
+    ) -> None:
+        workbook = Workbook()
+        sheet = workbook.active
+        assert sheet is not None
+        sheet.title = "Summary"
+        sheet.append(["Resource", "Reference"])
+        sheet.append(["Runbook", "Open details"])
+        sheet.append(["Docs", "Open docs"])
+        sheet["B2"].hyperlink = Hyperlink(ref="B2", location="Details!A1")
+        sheet["B3"].hyperlink = "https://example.com/docs"
+        workbook.create_sheet("Details")["A1"] = "Restart procedure"
+        path = tmp_path / "internal_link.xlsx"
+        workbook.save(path)
+        workbook.close()
+
+        documents = XLSXToDocument(sheet_name="Summary", link_format=link_format, table_format=table_format).run(
+            sources=[path]
+        )["documents"]
+
+        assert len(documents) == 1
+        content = documents[0].content
+        assert content is not None
+        if link_format == "markdown":
+            assert "[Open details](#Details!A1)" in content
+            assert "[Open docs](https://example.com/docs)" in content
+        elif link_format == "plain":
+            assert "Open details (Details!A1)" in content
+            assert "Open docs (https://example.com/docs)" in content
+        else:
+            assert "Open details" in content
+            assert "Open docs" in content
+            assert "Details!A1" not in content
+            assert "https://example.com/docs" not in content
 
     @pytest.mark.parametrize(
         ("read_excel_kwargs", "expected_content"),
