@@ -1,0 +1,15 @@
+---
+fixes:
+  - |
+    Sentence splitting no longer treats a double quote directly after a word character, as in
+    ``27"`` or ``5'10"``, as the start of a quoted span. Before, the text between two inch marks was
+    read as a quote and its sentences were joined, so ``The first monitor is 27" wide. It costs 300
+    dollars. The second monitor is 32" wide.`` came out as two chunks instead of four. An inch mark
+    before a real quote also no longer splits that quote.
+    This affects the following components:
+
+    - ``DocumentSplitter`` and ``DocumentPreprocessor`` with ``split_by="sentence"``, or with
+      ``split_by="word"`` and ``respect_sentence_boundary=True``
+    - ``HierarchicalDocumentSplitter`` with ``split_by="sentence"``
+    - ``RecursiveDocumentSplitter`` with the ``"sentence"`` separator, which is included by default
+    - ``EmbeddingBasedDocumentSplitter``

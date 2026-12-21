@@ -144,6 +144,17 @@ def test_quote_spans_regex():
     assert len(matches9) == 1
     assert matches9[0].group() == "'I like the dogs'"
 
+    # an inch mark right after a digit does not open a quote span
+    text10 = 'The first monitor is 27" wide. The second monitor is 32" wide.'
+    matches10 = list(QUOTE_SPANS_RE.finditer(text10))
+    assert len(matches10) == 0
+
+    # an inch mark does not swallow the real quoted sentence that follows it
+    text11 = 'The TV is 55" wide. He said "Buy it. Now." Then he left.'
+    matches11 = list(QUOTE_SPANS_RE.finditer(text11))
+    assert len(matches11) == 1
+    assert matches11[0].group() == '"Buy it. Now."'
+
 
 @pytest.mark.parametrize(
     "text",
@@ -247,6 +258,19 @@ def test_split_sentences_keeps_a_quote_with_trailing_punctuation_joined(text: st
     sentences = splitter.split_sentences(text)
 
     assert [sentence["sentence"] for sentence in sentences] == [text]
+
+
+def test_split_sentences_splits_between_inch_marks() -> None:
+    text = 'The first monitor is 27" wide. It costs 300 dollars. The second monitor is 32" wide. It costs 400 dollars.'
+    splitter = SentenceSplitter(language="en")
+    sentences = splitter.split_sentences(text)
+
+    assert [sentence["sentence"].rstrip() for sentence in sentences] == [
+        'The first monitor is 27" wide.',
+        "It costs 300 dollars.",
+        'The second monitor is 32" wide.',
+        "It costs 400 dollars.",
+    ]
 
 
 def test_split_sentences_splits_across_contractions() -> None:
