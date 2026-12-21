@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    ``DocumentSplitter`` no longer returns documents whose content is empty or whitespace only when
+    ``skip_empty_documents=True``. Whitespace-only input documents and whitespace-only splits are skipped, while
+    ``skip_empty_documents=False`` keeps the previous behavior.

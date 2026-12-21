@@ -101,7 +101,8 @@ class DocumentSplitter:
         :param use_split_rules: Choose whether to use additional split rules when splitting by `sentence`.
         :param extend_abbreviations: Choose whether to extend NLTK's PunktTokenizer abbreviations with a list
             of curated abbreviations, if available. This is currently supported for English ("en") and German ("de").
-        :param skip_empty_documents: Choose whether to skip documents with empty content. Default is True.
+        :param skip_empty_documents: Choose whether to skip documents with empty or whitespace-only content. Default is
+            True.
             Set to False when downstream components in the Pipeline (like LLMDocumentContentExtractor) can extract text
             from non-textual documents.
         :param tokenizer_encoding: The tiktoken encoding to use when `split_by="token"`. Defaults to
@@ -225,7 +226,7 @@ class DocumentSplitter:
                 raise ValueError(
                     f"DocumentSplitter only works with text documents but content for document ID {doc.id} is None."
                 )
-            if doc.content == "" and self.skip_empty_documents:
+            if not doc.content.strip() and self.skip_empty_documents:
                 logger.warning("Document ID {doc_id} has an empty content. Skipping this document.", doc_id=doc.id)
                 continue
 
@@ -363,7 +364,7 @@ class DocumentSplitter:
         prev_start_idx = 0
 
         for split in splits:
-            if self.skip_empty_documents and len(split) == 0:
+            if self.skip_empty_documents and not split.strip():
                 continue
 
             # A splitting function may transform the text, so a split is not guaranteed to appear
@@ -440,8 +441,8 @@ class DocumentSplitter:
                 # would be duplicated and the merged chunk would not be present in the source.
                 text_splits[-1] += "".join(current_units[split_overlap:])
 
-            # NOTE: If skip_empty_documents is True, this line skips documents that have content=""
-            elif not self.skip_empty_documents or len(txt) > 0:
+            # NOTE: If skip_empty_documents is True, this line skips documents whose content is empty or whitespace only
+            elif not self.skip_empty_documents or txt.strip():
                 text_splits.append(txt)
                 splits_pages.append(cur_page)
                 splits_start_idxs.append(cur_start_idx)

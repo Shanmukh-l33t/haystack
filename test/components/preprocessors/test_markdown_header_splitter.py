@@ -1276,9 +1276,9 @@ def test_page_number_of_secondary_splits_under_a_chunk_starting_with_a_page_brea
         "documents"
     ]
 
-    assert [doc.content for doc in docs] == ["\fAAA.", " BBB.", "\n", "# H1\nCCC."]
+    assert [doc.content for doc in docs] == ["\fAAA.", " BBB.", "# H1\nCCC."]
     # the text holds a single page break, so everything after it is on page 2 - never page 3
-    assert [doc.meta["page_number"] for doc in docs] == [2, 2, 2, 2]
+    assert [doc.meta["page_number"] for doc in docs] == [2, 2, 2]
 
 
 def test_page_number_of_split_starting_with_multi_character_page_break():

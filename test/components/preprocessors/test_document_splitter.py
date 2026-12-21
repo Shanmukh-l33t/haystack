@@ -340,6 +340,12 @@ class TestSplittingByFunctionOrCharacterRegex:
 
         assert [doc.content for doc in docs] == ["a", "", "b"]
 
+        splitting_function = lambda s: s.split("|")
+        splitter = DocumentSplitter(split_by="function", splitting_function=splitting_function)
+        docs = splitter.run(documents=[Document(content="a| |b")])["documents"]
+
+        assert [doc.content for doc in docs] == ["a", "b"]
+
     def test_split_by_function_output_usable_by_sentence_window_retriever(self):
         splitter = DocumentSplitter(split_by="function", splitting_function=lambda s: s.split("|"))
         text = "first part|second part|third part"
@@ -511,13 +517,13 @@ class TestSplittingByFunctionOrCharacterRegex:
         splitter = DocumentSplitter(split_by="page", split_length=1)
 
         result = splitter.run(documents=[Document(content="Hello\f\fWorld")])
-        # The middle chunk is a blank page: it is page 2 itself, not a chunk pushed onto page 3.
-        assert [doc.content for doc in result["documents"]] == ["Hello\f", "\f", "World"]
-        assert [doc.meta["page_number"] for doc in result["documents"]] == [1, 2, 3]
+        # The blank page has no text and is skipped; the last chunk starts on page 3.
+        assert [doc.content for doc in result["documents"]] == ["Hello\f", "World"]
+        assert [doc.meta["page_number"] for doc in result["documents"]] == [1, 3]
 
         result = splitter.run(documents=[Document(content="\fHello")])
-        assert [doc.content for doc in result["documents"]] == ["\f", "Hello"]
-        assert [doc.meta["page_number"] for doc in result["documents"]] == [1, 2]
+        assert [doc.content for doc in result["documents"]] == ["Hello"]
+        assert [doc.meta["page_number"] for doc in result["documents"]] == [2]
 
     def test_add_page_number_to_metadata_with_overlap_word_split(self):
         splitter = DocumentSplitter(split_by="word", split_length=3, split_overlap=1)
@@ -721,12 +727,33 @@ class TestSplittingByFunctionOrCharacterRegex:
 
     def test_run_document_only_whitespaces(self):
         """
-        Test if the component runs correctly with a document containing only whitespaces.
+        Test that a document containing only whitespaces is skipped when skip_empty_documents is True.
         """
-        splitter = DocumentSplitter()
-        doc = Document(content="  ")
+        splitter = DocumentSplitter(split_by="word", split_length=1)
+        doc = Document(content="   ")
         results = splitter.run([doc])
-        assert results["documents"][0].content == "  "
+        assert results["documents"] == []
+
+        splitter = DocumentSplitter(split_by="word", split_length=1, skip_empty_documents=False)
+        results = splitter.run([doc])
+        assert [d.content for d in results["documents"]] == [" ", " ", " ", ""]
+
+    def test_run_skips_whitespace_only_splits(self):
+        splitter = DocumentSplitter(split_by="line", split_length=1)
+        results = splitter.run([Document(content="a\n\n\nb")])
+        assert [doc.content for doc in results["documents"]] == ["a\n", "b"]
+
+        splitter = DocumentSplitter(split_by="page", split_length=1)
+        results = splitter.run([Document(content="\fabc")])
+        assert [doc.content for doc in results["documents"]] == ["abc"]
+
+        splitter = DocumentSplitter(split_by="line", split_length=1, skip_empty_documents=False)
+        results = splitter.run([Document(content="a\n\n\nb")])
+        assert [doc.content for doc in results["documents"]] == ["a\n", "\n", "\n", "b"]
+
+        splitter = DocumentSplitter(split_by="page", split_length=1, skip_empty_documents=False)
+        results = splitter.run([Document(content="\fabc")])
+        assert [doc.content for doc in results["documents"]] == ["\f", "abc"]
 
 
 class TestSplittingNLTKSentenceSplitter:
